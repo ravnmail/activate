@@ -1,0 +1,38 @@
+{
+  "name": "ravn-activate",
+  "description": "Serverless backend for RAVN Mail license activation and OpenRouter API key management",
+  "license": "MIT",
+  "version": "2025.12.10",
+  "bin": {
+    "activate": "bin/activate.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc -w",
+    "cdk": "cdk"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.2",
+    "aws-cdk": "2.153.0",
+    "ts-node": "^10.9.2",
+    "typescript": "~5.9.3"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.948.0",
+    "@aws-sdk/client-ssm": "^3.948.0",
+    "@aws-sdk/lib-dynamodb": "^3.948.0",
+    "@types/aws-lambda": "^8.10.159",
+    "aws-cdk-lib": "2.232.0",
+    "constructs": "^10.4.3",
+    "source-map-support": "^0.5.21"
+  },
+  "homepage": "https://www.ravnmail.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ravnmail/activate"
+  },
+  "author": {
+    "email": "m.wallner@coderscantina.com",
+    "name": "Michael Wallner"
+  }
+}

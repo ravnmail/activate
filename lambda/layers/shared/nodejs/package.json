@@ -1,0 +1,7 @@
+{
+  "name": "ravn-activate-shared-layer",
+  "version": "1.0.0",
+  "description": "Shared utilities for RAVN activation service",
+  "main": "index.js",
+  "dependencies": {}
+}
