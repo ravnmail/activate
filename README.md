@@ -1,5 +1,7 @@
 # RAVN Mail Activation Service
 
+[![Linted with Biome](https://img.shields.io/badge/Linted_with-Biome-60a5fa?style=flat&logo=biome)](https://biomejs.dev)
+
 A serverless backend for RAVN Mail license activation and OpenRouter API key management. This service handles license validation through LemonSqueezy, provides trial periods, and manages OpenRouter API keys for AI features.
 
 ## Architecture
@@ -14,23 +16,58 @@ The service is built on AWS using:
 
 ## API Endpoints
 
+### POST /trial
+
+Starts a new trial period for a user.
+
+**Request:**
+
+```json
+{
+  "instanceName": "37fb320965936bec5fe5f805154f3b73174f74bb4f5bd86f21c51e3c5188848c",
+  "email": "user@example.com"
+}
+```
+
+**Response:**
+
+```json
+{
+  "instanceId": "abc123",
+  "instanceName": "37fb320965936bec5fe5f805154f3b73174f74bb4f5bd86f21c51e3c5188848c",
+  "licenseKey": "trial-8449a605b53f-5480d2ade13c-mrwabv7n",
+  "user_name": "John Doe",
+  "user_email": "user@example.com",
+  "ai_mode": "saas",
+  "ai_details": {
+    "token": "sk-or-v1-xxxxx",
+    "limit": 2,
+    "limit_remaining": 2,
+    "expires_at": "2026-02-01T00:00:00Z"
+  }
+}
+```
+
 ### POST /activate
 
 Activates a new license or starts a trial. **Creates OpenRouter API key immediately** for SaaS licenses.
 
 **Request:**
+
 ```json
 {
-  "instanceName": "user@example.com-device-id",
-  "licenseKey": "XXXX-XXXX-XXXX-XXXX"
+  "instanceName": "37fb320965936bec5fe5f805154f3b73174f74bb4f5bd86f21c51e3c5188848c",
+  "licenseKey": "XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX"
 }
 ```
 
 **Response:**
+
 ```json
 {
   "instanceId": "abc123",
-  "licenseKey": "XXXX-XXXX-XXXX-XXXX",
+  "instanceName": "37fb320965936bec5fe5f805154f3b73174f74bb4f5bd86f21c51e3c5188848c",
+  "licenseKey": "XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX",
   "user_name": "John Doe",
   "user_email": "user@example.com",
   "ai_mode": "saas",
@@ -50,15 +87,17 @@ Activates a new license or starts a trial. **Creates OpenRouter API key immediat
 Validates an existing license and **only creates a new OpenRouter API key if the old one has expired** and the license is still valid.
 
 **Request:**
+
 ```json
 {
-  "licenseKey": "XXXX-XXXX-XXXX-XXXX"
+  "licenseKey": "XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX"
 }
 ```
 
 **Response:** Same as activate endpoint
 
 **Behavior:**
+
 - If key is still valid: Returns existing key details with updated `limit_remaining`
 - If key has expired AND license is active: Creates new key with fresh credits
 - If license is inactive: Clears `ai_details` and returns error
@@ -68,9 +107,11 @@ Validates an existing license and **only creates a new OpenRouter API key if the
 Handles LemonSqueezy webhooks for license updates.
 
 **Headers:**
+
 - `X-Signature`: HMAC-SHA256 signature of the payload
 
 **Events Handled:**
+
 - `license_key_created`
 - `license_key_updated` (disables API key if license becomes inactive)
 - Subscription events (acknowledged but primary handling is through license_key_updated)
@@ -99,32 +140,38 @@ cdk bootstrap aws://ACCOUNT-ID/eu-west-1
 ### Deployment Steps
 
 1. **Set the required environment variables:**
+
    ```bash
    export CERTIFICATE_ARN="arn:aws:acm:us-east-1:ACCOUNT:certificate/xxxxx"
    export DOMAIN_NAME="activate.ravnmail.com"
    ```
 
 2. **Optional: Enable WAF**
+
    ```bash
    export ENABLE_WAF=true
    ```
 
 3. **Deploy the stack:**
+
    ```bash
    cdk deploy --context certificateArn=$CERTIFICATE_ARN --context domainName=$DOMAIN_NAME
    ```
 
    Or with WAF:
+
    ```bash
    cdk deploy --context certificateArn=$CERTIFICATE_ARN --context domainName=$DOMAIN_NAME --context enableWaf=true
    ```
 
    Alternatively, use environment variables only:
+
    ```bash
    cdk deploy
    ```
 
 4. **Configure API keys in SSM Parameter Store:**
+
    ```bash
    # Set LemonSqueezy API key
    aws ssm put-parameter \
@@ -166,12 +213,14 @@ cdk bootstrap aws://ACCOUNT-ID/eu-west-1
 Understanding how OpenRouter keys are managed to prevent credit exploitation:
 
 ### On Activation (`POST /v1/activate`)
+
 1. User activates license with LemonSqueezy
 2. **OpenRouter API key is created immediately** with credits based on plan
 3. Key expires according to subscription period (monthly keys for subscriptions)
 4. Key details stored in DynamoDB
 
 ### On Validation (`POST /v1/validate`)
+
 1. Client calls validation endpoint periodically
 2. System checks LemonSqueezy license status
 3. **If existing key has NOT expired**: Returns existing key with updated usage stats
@@ -179,6 +228,7 @@ Understanding how OpenRouter keys are managed to prevent credit exploitation:
 5. **If license is inactive**: Clears API key and returns error
 
 ### Key Benefits
+
 - **No exploitation**: Keys created immediately on activation ensures only legitimate users get credits
 - **Automatic renewal**: Keys auto-renew when expired if subscription is active
 - **Cost control**: One key per active subscription period, not on every validation
