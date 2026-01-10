@@ -1,11 +1,11 @@
-import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
-import { LicenseData } from './types';
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
+import { DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
+import type { LicenseData } from './types'
 
-const client = new DynamoDBClient({ region: process.env.AWS_REGION || 'eu-west-1' });
-const docClient = DynamoDBDocumentClient.from(client);
+const client = new DynamoDBClient({ region: process.env.AWS_REGION || 'eu-west-1' })
+const docClient = DynamoDBDocumentClient.from(client)
 
-const TABLE_NAME = process.env.TABLE_NAME!;
+const TABLE_NAME = process.env.TABLE_NAME!
 
 export async function getLicenseByKey(licenseKey: string): Promise<LicenseData | null> {
   const result = await docClient.send(
@@ -13,9 +13,9 @@ export async function getLicenseByKey(licenseKey: string): Promise<LicenseData |
       TableName: TABLE_NAME,
       Key: { licenseKey },
     })
-  );
+  )
 
-  return result.Item as LicenseData || null;
+  return (result.Item as LicenseData) || null
 }
 
 export async function getLicenseByInstanceId(instanceId: string): Promise<LicenseData | null> {
@@ -29,9 +29,9 @@ export async function getLicenseByInstanceId(instanceId: string): Promise<Licens
       },
       Limit: 1,
     })
-  );
+  )
 
-  return result.Items?.[0] as LicenseData || null;
+  return (result.Items?.[0] as LicenseData) || null
 }
 
 export async function getLicensesByEmail(email: string): Promise<LicenseData[]> {
@@ -44,9 +44,9 @@ export async function getLicensesByEmail(email: string): Promise<LicenseData[]> 
         ':email': email,
       },
     })
-  );
+  )
 
-  return (result.Items as LicenseData[]) || [];
+  return (result.Items as LicenseData[]) || []
 }
 
 export async function saveLicense(license: LicenseData): Promise<void> {
@@ -55,7 +55,7 @@ export async function saveLicense(license: LicenseData): Promise<void> {
       TableName: TABLE_NAME,
       Item: license,
     })
-  );
+  )
 }
 
 export async function updateLicenseStatus(
@@ -63,16 +63,14 @@ export async function updateLicenseStatus(
   status: 'active' | 'inactive' | 'trial',
   aiDetails?: LicenseData['ai_details']
 ): Promise<void> {
-  const updateExpression = aiDetails
-    ? 'SET #status = :status, ai_details = :aiDetails'
-    : 'SET #status = :status';
+  const updateExpression = aiDetails ? 'SET #status = :status, ai_details = :aiDetails' : 'SET #status = :status'
 
   const expressionAttributeValues: any = {
     ':status': status,
-  };
+  }
 
   if (aiDetails) {
-    expressionAttributeValues[':aiDetails'] = aiDetails;
+    expressionAttributeValues[':aiDetails'] = aiDetails
   }
 
   await docClient.send(
@@ -85,7 +83,7 @@ export async function updateLicenseStatus(
       },
       ExpressionAttributeValues: expressionAttributeValues,
     })
-  );
+  )
 }
 
 export async function disableApiKey(licenseKey: string): Promise<void> {
@@ -102,5 +100,5 @@ export async function disableApiKey(licenseKey: string): Promise<void> {
         ':aiDetails': null,
       },
     })
-  );
+  )
 }

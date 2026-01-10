@@ -1,4 +1,4 @@
-import { createHmac } from 'crypto';
+import { createHmac } from 'node:crypto'
 
 export function createResponse(statusCode: number, body: any) {
   return {
@@ -10,39 +10,39 @@ export function createResponse(statusCode: number, body: any) {
       'Access-Control-Allow-Methods': 'POST,OPTIONS',
     },
     body: JSON.stringify(body),
-  };
+  }
 }
 
 export function errorResponse(statusCode: number, message: string, details?: any) {
   return createResponse(statusCode, {
     error: message,
     details,
-  });
+  })
 }
 
 export function verifyWebhookSignature(payload: string, signature: string, secret: string): boolean {
-  const hmac = createHmac('sha256', secret);
-  hmac.update(payload);
-  const expectedSignature = hmac.digest('hex');
+  const hmac = createHmac('sha256', secret)
+  hmac.update(payload)
+  const expectedSignature = hmac.digest('hex')
 
-  return signature === expectedSignature;
+  return signature === expectedSignature
 }
 
 export function addDays(date: Date, days: number): Date {
-  const result = new Date(date);
-  result.setDate(result.getDate() + days);
-  return result;
+  const result = new Date(date)
+  result.setDate(result.getDate() + days)
+  return result
 }
 
 export function addMonths(date: Date, months: number): Date {
-  const result = new Date(date);
-  result.setMonth(result.getMonth() + months);
-  return result;
+  const result = new Date(date)
+  result.setMonth(result.getMonth() + months)
+  return result
 }
 
 export function isExpired(dateString: string | undefined | null): boolean {
   if (!dateString) {
-    return false;
+    return false
   }
-  return new Date(dateString) < new Date();
+  return new Date(dateString) < new Date()
 }
