@@ -2,7 +2,7 @@
   "name": "ravn-activate",
   "description": "Serverless backend for RAVN Mail license activation with lemonsqueezy and OpenRouter API key management",
   "license": "MIT",
-  "version": "2025.12.30",
+  "version": "2026.1.10",
   "bin": {
     "activate": "bin/activate.js"
   },
@@ -18,9 +18,9 @@
     "typescript": "~5.9.3"
   },
   "dependencies": {
-    "@aws-sdk/client-dynamodb": "^3.958.0",
-    "@aws-sdk/client-ssm": "^3.958.0",
-    "@aws-sdk/lib-dynamodb": "^3.958.0",
+    "@aws-sdk/client-dynamodb": "^3.966.0",
+    "@aws-sdk/client-ssm": "^3.966.0",
+    "@aws-sdk/lib-dynamodb": "^3.966.0",
     "@types/aws-lambda": "^8.10.159",
     "aws-cdk-lib": "2.232.0",
     "constructs": "^10.4.4",
