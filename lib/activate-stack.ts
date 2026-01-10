@@ -1,26 +1,25 @@
-import * as cdk from 'aws-cdk-lib';
-import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
-import * as lambda from 'aws-cdk-lib/aws-lambda';
-import * as nodejs from 'aws-cdk-lib/aws-lambda-nodejs';
-import * as logs from 'aws-cdk-lib/aws-logs';
-import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
-import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
-import * as certificatemanager from 'aws-cdk-lib/aws-certificatemanager';
-import * as ssm from 'aws-cdk-lib/aws-ssm';
-import * as wafv2 from 'aws-cdk-lib/aws-wafv2';
-import { Construct } from 'constructs';
-import * as path from 'path';
-import { arch } from 'os';
+import * as path from 'node:path'
+import * as cdk from 'aws-cdk-lib'
+import * as certificatemanager from 'aws-cdk-lib/aws-certificatemanager'
+import * as cloudfront from 'aws-cdk-lib/aws-cloudfront'
+import * as origins from 'aws-cdk-lib/aws-cloudfront-origins'
+import * as dynamodb from 'aws-cdk-lib/aws-dynamodb'
+import * as lambda from 'aws-cdk-lib/aws-lambda'
+import * as nodejs from 'aws-cdk-lib/aws-lambda-nodejs'
+import * as logs from 'aws-cdk-lib/aws-logs'
+import * as ssm from 'aws-cdk-lib/aws-ssm'
+import * as wafv2 from 'aws-cdk-lib/aws-wafv2'
+import type { Construct } from 'constructs'
 
 export interface ActivateStackProps extends cdk.StackProps {
-  certificateArn: string;
-  domainName: string;
-  enableWaf?: boolean;
+  certificateArn: string
+  domainName: string
+  enableWaf?: boolean
 }
 
 export class ActivateStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: ActivateStackProps) {
-    super(scope, id, props);
+    super(scope, id, props)
 
     // DynamoDB Table for License Data
     const licenseTable = new dynamodb.Table(this, 'LicenseTable', {
@@ -31,43 +30,38 @@ export class ActivateStack extends cdk.Stack {
       pointInTimeRecovery: true,
       removalPolicy: cdk.RemovalPolicy.RETAIN,
       stream: dynamodb.StreamViewType.NEW_AND_OLD_IMAGES,
-    });
+    })
 
     // Add GSI for instanceId lookups
     licenseTable.addGlobalSecondaryIndex({
       indexName: 'instanceId-index',
       partitionKey: { name: 'instanceId', type: dynamodb.AttributeType.STRING },
       projectionType: dynamodb.ProjectionType.ALL,
-    });
+    })
 
     // Add GSI for email lookups (for trial tracking)
     licenseTable.addGlobalSecondaryIndex({
       indexName: 'email-index',
       partitionKey: { name: 'user_email', type: dynamodb.AttributeType.STRING },
       projectionType: dynamodb.ProjectionType.ALL,
-    });
+    })
 
     // SSM Parameters for API Keys (to be manually set after deployment)
-    const lemonsqueezyApiKeyParam = new ssm.StringParameter(this, 'LemonsqueezyApiKey', {
-      parameterName: '/ravn/activate/lemonsqueezy-api-key',
-      stringValue: 'PLACEHOLDER-SET-AFTER-DEPLOYMENT',
-      description: 'LemonSqueezy API Key for license validation',
-      tier: ssm.ParameterTier.STANDARD,
-    });
+    const lemonsqueezyApiKeyParam = ssm.StringParameter.fromSecureStringParameterAttributes(
+      this,
+      'LemonsqueezyApiKey',
+      {
+        parameterName: '/ravn/activate/lemonsqueezy-api-key',
+      }
+    )
 
-    const openrouterApiKeyParam = new ssm.StringParameter(this, 'OpenrouterApiKey', {
+    const openrouterApiKeyParam = ssm.StringParameter.fromSecureStringParameterAttributes(this, 'OpenrouterApiKey', {
       parameterName: '/ravn/activate/openrouter-api-key',
-      stringValue: 'PLACEHOLDER-SET-AFTER-DEPLOYMENT',
-      description: 'OpenRouter API Key for creating sub-keys',
-      tier: ssm.ParameterTier.STANDARD,
-    });
+    })
 
-    const webhookSecretParam = new ssm.StringParameter(this, 'WebhookSecret', {
+    const webhookSecretParam = ssm.StringParameter.fromSecureStringParameterAttributes(this, 'WebhookSecret', {
       parameterName: '/ravn/activate/webhook-secret',
-      stringValue: 'PLACEHOLDER-SET-AFTER-DEPLOYMENT',
-      description: 'LemonSqueezy Webhook Secret for signature verification',
-      tier: ssm.ParameterTier.STANDARD,
-    });
+    })
 
     // Common Lambda environment variables
     const commonEnv = {
@@ -76,7 +70,7 @@ export class ActivateStack extends cdk.Stack {
       OPENROUTER_API_KEY_PARAM: openrouterApiKeyParam.parameterName,
       WEBHOOK_SECRET_PARAM: webhookSecretParam.parameterName,
       NODE_OPTIONS: '--enable-source-maps',
-    };
+    }
 
     // Common Lambda props
     const commonLambdaProps = {
@@ -87,7 +81,16 @@ export class ActivateStack extends cdk.Stack {
       environment: commonEnv,
       logRetention: logs.RetentionDays.ONE_MONTH,
       tracing: lambda.Tracing.ACTIVE,
-    };
+    }
+
+    // Trial Lambda
+    const trialFunction = new nodejs.NodejsFunction(this, 'TrialFunction', {
+      ...commonLambdaProps,
+      entry: path.join(__dirname, '../lambda/handlers/trial.ts'),
+      handler: 'handler',
+      functionName: 'ravn-trial',
+      description: 'Creates trial licenses and API keys',
+    })
 
     // Activate Lambda
     const activateFunction = new nodejs.NodejsFunction(this, 'ActivateFunction', {
@@ -96,7 +99,7 @@ export class ActivateStack extends cdk.Stack {
       handler: 'handler',
       functionName: 'ravn-activate',
       description: 'Activates RAVN licenses and creates API keys',
-    });
+    })
 
     // Validate Lambda
     const validateFunction = new nodejs.NodejsFunction(this, 'ValidateFunction', {
@@ -105,7 +108,7 @@ export class ActivateStack extends cdk.Stack {
       handler: 'handler',
       functionName: 'ravn-validate',
       description: 'Validates RAVN licenses and refreshes API keys',
-    });
+    })
 
     // Webhook Lambda
     const webhookFunction = new nodejs.NodejsFunction(this, 'WebhookFunction', {
@@ -114,23 +117,36 @@ export class ActivateStack extends cdk.Stack {
       handler: 'handler',
       functionName: 'ravn-webhook',
       description: 'Handles LemonSqueezy webhooks',
-    });
+    })
 
     // Grant permissions
-    licenseTable.grantReadWriteData(activateFunction);
-    licenseTable.grantReadWriteData(validateFunction);
-    licenseTable.grantReadWriteData(webhookFunction);
+    licenseTable.grantReadWriteData(trialFunction)
+    licenseTable.grantReadWriteData(activateFunction)
+    licenseTable.grantReadWriteData(validateFunction)
+    licenseTable.grantReadWriteData(webhookFunction)
 
-    lemonsqueezyApiKeyParam.grantRead(activateFunction);
-    lemonsqueezyApiKeyParam.grantRead(validateFunction);
-    lemonsqueezyApiKeyParam.grantRead(webhookFunction);
+    lemonsqueezyApiKeyParam.grantRead(trialFunction)
+    lemonsqueezyApiKeyParam.grantRead(activateFunction)
+    lemonsqueezyApiKeyParam.grantRead(validateFunction)
+    lemonsqueezyApiKeyParam.grantRead(webhookFunction)
 
-    openrouterApiKeyParam.grantRead(activateFunction);
-    openrouterApiKeyParam.grantRead(validateFunction);
+    openrouterApiKeyParam.grantRead(trialFunction)
+    openrouterApiKeyParam.grantRead(activateFunction)
+    openrouterApiKeyParam.grantRead(validateFunction)
+    openrouterApiKeyParam.grantRead(webhookFunction)
 
-    webhookSecretParam.grantRead(webhookFunction);
+    webhookSecretParam.grantRead(webhookFunction)
 
     // Create Function URLs for each Lambda
+    const trialFunctionUrl = trialFunction.addFunctionUrl({
+      authType: lambda.FunctionUrlAuthType.NONE,
+      cors: {
+        allowedOrigins: ['*'],
+        allowedMethods: [lambda.HttpMethod.POST],
+        allowedHeaders: ['Content-Type', 'X-Api-Key'],
+      },
+    })
+
     const activateFunctionUrl = activateFunction.addFunctionUrl({
       authType: lambda.FunctionUrlAuthType.NONE,
       cors: {
@@ -138,7 +154,7 @@ export class ActivateStack extends cdk.Stack {
         allowedMethods: [lambda.HttpMethod.POST],
         allowedHeaders: ['Content-Type', 'X-Api-Key'],
       },
-    });
+    })
 
     const validateFunctionUrl = validateFunction.addFunctionUrl({
       authType: lambda.FunctionUrlAuthType.NONE,
@@ -147,7 +163,7 @@ export class ActivateStack extends cdk.Stack {
         allowedMethods: [lambda.HttpMethod.POST],
         allowedHeaders: ['Content-Type', 'X-Api-Key'],
       },
-    });
+    })
 
     const webhookFunctionUrl = webhookFunction.addFunctionUrl({
       authType: lambda.FunctionUrlAuthType.NONE,
@@ -156,14 +172,10 @@ export class ActivateStack extends cdk.Stack {
         allowedMethods: [lambda.HttpMethod.POST],
         allowedHeaders: ['Content-Type', 'X-Signature'],
       },
-    });
+    })
 
     // Import existing certificate (must be in us-east-1 for CloudFront)
-    const certificate = certificatemanager.Certificate.fromCertificateArn(
-      this,
-      'Certificate',
-      props.certificateArn
-    );
+    const certificate = certificatemanager.Certificate.fromCertificateArn(this, 'Certificate', props.certificateArn)
 
     // CloudFront Distribution
     const distribution = new cloudfront.Distribution(this, 'Distribution', {
@@ -181,6 +193,15 @@ export class ActivateStack extends cdk.Stack {
         originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
       },
       additionalBehaviors: {
+        '/v1/trial': {
+          origin: new origins.HttpOrigin(cdk.Fn.select(2, cdk.Fn.split('/', trialFunctionUrl.url)), {
+            protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
+          }),
+          allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
+          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+          cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
+          originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+        },
         '/v1/validate': {
           origin: new origins.HttpOrigin(cdk.Fn.select(2, cdk.Fn.split('/', validateFunctionUrl.url)), {
             protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
@@ -200,7 +221,7 @@ export class ActivateStack extends cdk.Stack {
           originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
         },
       },
-    });
+    })
 
     // Optional WAF
     if (props.enableWaf) {
@@ -246,7 +267,7 @@ export class ActivateStack extends cdk.Stack {
             },
           },
         ],
-      });
+      })
 
       // Construct CloudFront distribution ARN manually
       const distributionArn = cdk.Stack.of(this).formatArn({
@@ -255,44 +276,49 @@ export class ActivateStack extends cdk.Stack {
         resource: 'distribution',
         resourceName: distribution.distributionId,
         arnFormat: cdk.ArnFormat.SLASH_RESOURCE_NAME,
-      });
+      })
 
       new wafv2.CfnWebACLAssociation(this, 'WebACLAssociation', {
         resourceArn: distributionArn,
         webAclArn: webAcl.attrArn,
-      });
+      })
     }
 
     // Outputs
     new cdk.CfnOutput(this, 'DistributionDomainName', {
       value: distribution.distributionDomainName,
       description: 'CloudFront distribution domain name',
-    });
+    })
 
     new cdk.CfnOutput(this, 'DistributionId', {
       value: distribution.distributionId,
       description: 'CloudFront distribution ID',
-    });
+    })
 
     new cdk.CfnOutput(this, 'ActivateFunctionUrl', {
       value: activateFunctionUrl.url,
       description: 'Activate function URL (direct access for testing)',
-    });
+    })
+
+    new cdk.CfnOutput(this, 'TrialFunctionUrl', {
+      value: trialFunctionUrl.url,
+      description: 'Trial function URL (direct access for testing)',
+    })
 
     new cdk.CfnOutput(this, 'ValidateFunctionUrl', {
       value: validateFunctionUrl.url,
       description: 'Validate function URL (direct access for testing)',
-    });
+    })
 
     new cdk.CfnOutput(this, 'WebhookFunctionUrl', {
       value: webhookFunctionUrl.url,
       description: 'Webhook function URL (configure this in LemonSqueezy)',
-    });
+    })
 
     new cdk.CfnOutput(this, 'TableName', {
       value: licenseTable.tableName,
       description: 'DynamoDB table name',
-    });
+    })
 
     new cdk.CfnOutput(this, 'PostDeploymentInstructions', {
       value: [
@@ -302,6 +328,6 @@ export class ActivateStack extends cdk.Stack {
         `aws ssm put-parameter --name ${webhookSecretParam.parameterName} --value "YOUR_WEBHOOK_SECRET" --overwrite`,
       ].join('\n'),
       description: 'Post-deployment setup instructions',
-    });
+    })
   }
 }
