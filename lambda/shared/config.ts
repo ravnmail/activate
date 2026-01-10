@@ -1,23 +1,6 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
-import { ProductConfig } from './types';
-
-let cachedConfig: ProductConfig | null = null;
-
-export function loadProductConfig(): ProductConfig {
-  if (cachedConfig) {
-    return cachedConfig;
-  }
-
-  const configPath = join(__dirname, '../../config/products.json');
-  const configData = readFileSync(configPath, 'utf-8');
-  cachedConfig = JSON.parse(configData);
-  return cachedConfig!;
-}
+import config from '../config/products'
 
 export function getVariantConfig(productId: number, variantId: number) {
-  const config = loadProductConfig();
-
   for (const [productKey, product] of Object.entries(config.products)) {
     if (product.product_id === productId) {
       for (const [variantKey, variant] of Object.entries(product.variants)) {
@@ -27,11 +10,13 @@ export function getVariantConfig(productId: number, variantId: number) {
             variantKey,
             product,
             variant,
-          };
+          }
         }
       }
     }
   }
 
-  return null;
+  return null
 }
+
+export { config }
