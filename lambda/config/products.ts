@@ -3,6 +3,7 @@ import type { ProductConfig } from '../shared/types'
 export default {
   store_id: 37188,
   trial: {
+    enabled: false,
     credits_usd: 2,
     duration_days: 30,
     ai_mode: 'saas',

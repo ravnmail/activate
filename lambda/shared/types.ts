@@ -1,6 +1,8 @@
 export interface ProductConfig {
   store_id: number
   trial: {
+    /** When false, POST /trial rejects all requests without creating licenses or keys */
+    enabled: boolean
     credits_usd: number
     duration_days: number
     ai_mode: 'byok' | 'saas'

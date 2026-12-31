@@ -8,6 +8,10 @@ import type { LicenseData } from '../shared/types'
 import { addDays, createResponse, errorResponse } from '../shared/utils'
 
 export async function handler(event: APIGatewayProxyEvent): Promise<APIGatewayProxyResult> {
+  if (!config.trial.enabled) {
+    return errorResponse(503, 'Trials are currently unavailable')
+  }
+
   console.log('Trial activation request received', { body: event.body })
 
   try {
