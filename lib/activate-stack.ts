@@ -74,7 +74,7 @@ export class ActivateStack extends cdk.Stack {
 
     // Common Lambda props
     const commonLambdaProps = {
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_24_X,
       architecture: lambda.Architecture.ARM_64,
       timeout: cdk.Duration.seconds(30),
       memorySize: 512,

@@ -121,7 +121,7 @@ Handles LemonSqueezy webhooks for license updates.
 ### Prerequisites
 
 1. AWS CLI configured with appropriate credentials
-2. Node.js 22.x or later
+2. Node.js 24.x or later
 3. AWS CDK CLI installed: `pnpm install -g aws-cdk`
 4. ACM certificate for desired domain (ex. activate.ravnmail.com; must be in us-east-1 for CloudFront)
 5. LemonSqueezy account with API key
